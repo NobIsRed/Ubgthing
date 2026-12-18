@@ -17,10 +17,10 @@ local COLOR_MIX = 16776960
 local UBG_INTERVAL = 5
 
 local PADS = {
-    ["Pad 1"] = Vector3.new(-8, 0, -161),
-    ["Pad 2"] = Vector3.new(16, 0, -162),
-    ["Pad 3"] = Vector3.new(18, 0, -140),
-    ["Pad 4"] = Vector3.new(17, 0, -118),
+    ["Pad 1"] = Vector3.new(-7, 0, -185),
+    ["Pad 2"] = Vector3.new(15, 0, -186),
+    ["Pad 3"] = Vector3.new(17, 0, -166),
+    ["Pad 4"] = Vector3.new(18, 0, -141),
 }
 
 local PAD_GROUPS = {
