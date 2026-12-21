@@ -25,40 +25,52 @@ local PADS = {
 
 local PAD_GROUPS = {
     ["Pad 1"] = {
-        ["GHHTWHOWR"]          = true,
-        ["GHfhahfiuaf3"]       = true,
-        ["TamMiniMini"]        = true,
-        ["HE4RTSFORJ1"]        = true,
-        ["tristitia006"]       = true,
-        ["XxStar_R0guexX2013"] = true,
-        ["torosushie"]         = true,
+        ["ArauzKahl_223"]   = true,  -- #1
+        ["AleoMirr_981"]    = true,  -- #3
+        ["LandaSeda_142"]   = true,  -- #5
+        ["AnnaRuka_958"]    = true,  -- #7
+        ["DluhyMerli_307"]  = true,  -- #9
+        ["SuresAudie_956"]  = true,  -- #11
+        ["PulisSuggs_518"]  = true,  -- #13
+        ["TarkaVieau_868"]  = true,  -- #15
+        ["HarlaCarby_813"]  = true,  -- #17
+        ["GattuChall_589"]  = true,  -- #19
     },
     ["Pad 2"] = {
-        ["GHfhahfiuaf2"]       = true,
-        ["NoobIsRedI"]         = true,
-        ["RRecruiter1"]        = true,
-        ["ElRusoBB0"]          = true,
-        ["therealdavidbro770"] = true,
-        ["MannsLease_844"]     = true,
-        ["IraciDrane_670"]     = true,
+        ["EakesKagan_743"]  = true,  -- #2
+        ["LohStoss_876"]    = true,  -- #4
+        ["GalatRall_180"]   = true,  -- #6
+        ["SerryJoy_648"]    = true,  -- #8
+        ["CalRoose_402"]    = true,  -- #10
+        ["AryaHoppe_032"]   = true,  -- #12
+        ["ZeienHur_691"]    = true,  -- #14
+        ["AhartGrays_022"]  = true,  -- #16
+        ["PayneFida_489"]   = true,  -- #18
+        ["EloffVieau_183"]  = true,  -- #20
     },
 }
 
 local TARGET_WHITELIST = {
-    ["GHHTWHOWR"]          = true,
-    ["GHfhahfiuaf2"]       = true,
-    ["GHfhahfiuaf3"]       = true,
-    ["NoobIsRedI"]         = true,
-    ["TamMiniMini"]        = true,
-    ["RRecruiter1"]        = true,
-    ["HE4RTSFORJ1"]        = true,
-    ["ElRusoBB0"]          = true,
-    ["tristitia006"]       = true,
-    ["therealdavidbro770"] = true,
-    ["XxStar_R0guexX2013"] = true,
-    ["MannsLease_844"]     = true,
-    ["torosushie"]         = true,
-    ["IraciDrane_670"]     = true,
+    ["ArauzKahl_223"]   = true,
+    ["EakesKagan_743"]  = true,
+    ["AleoMirr_981"]    = true,
+    ["LohStoss_876"]    = true,
+    ["LandaSeda_142"]   = true,
+    ["GalatRall_180"]   = true,
+    ["AnnaRuka_958"]    = true,
+    ["SerryJoy_648"]    = true,
+    ["DluhyMerli_307"]  = true,
+    ["CalRoose_402"]    = true,
+    ["SuresAudie_956"]  = true,
+    ["AryaHoppe_032"]   = true,
+    ["PulisSuggs_518"]  = true,
+    ["ZeienHur_691"]    = true,
+    ["TarkaVieau_868"]  = true,
+    ["AhartGrays_022"]  = true,
+    ["HarlaCarby_813"]  = true,
+    ["PayneFida_489"]   = true,
+    ["GattuChall_589"]  = true,
+    ["EloffVieau_183"]  = true,
 }
 local WHITELIST_LOWER = {}
 for name in pairs(TARGET_WHITELIST) do
@@ -461,7 +473,7 @@ local function buildCustomUI()
         window.Name = "Window"
         window.AnchorPoint = Vector2.new(0.5, 0.5)
         window.Size = UDim2.fromOffset(W, H)
-        window.Position = UDim2.new(0.5, 0, 0.5, 0)   -- ← properly centered, no floating
+        window.Position = UDim2.new(0.5, 0, 0.5, 0)
         window.BackgroundColor3 = COL_BG
         window.BorderSizePixel = 0
         window.ClipsDescendants = true
@@ -1109,7 +1121,7 @@ if not Rayfield then
     return
 end
 print("[" .. APP_NAME .. "] Custom UI v" .. APP_VERSION .. " loaded, HTTP=" .. httpMethod)
-print(string.format("[" .. APP_NAME .. "] ME=%s | AutoPad=%s | Whitelist: 14 accounts", MY_NAME, tostring(MY_PAD)))
+print(string.format("[" .. APP_NAME .. "] ME=%s | AutoPad=%s | Whitelist: 20 accounts", MY_NAME, tostring(MY_PAD)))
 
 local function checkWebhookReason()
     if getgenv().WebhookMode == "ALL" then return true, "ALL mode" end
@@ -1660,15 +1672,11 @@ WebhookTab:CreateButton({
     end,
 })
 
--- ===== SETTINGS TAB (new page "trang tú") =====
+-- ===== SETTINGS TAB =====
 local SettingsTab = Window:CreateTab("Settings", "⬢")
 
 SettingsTab:CreateSection("Account Info")
 
-local infoCard = Instance.new("Frame")
--- Not needed; use button-like display via CreateButton or simple toggles
-
--- Info shown via notification button
 SettingsTab:CreateButton({
     Name = "Xem thông tin tài khoản",
     Callback = function()
