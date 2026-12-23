@@ -201,10 +201,13 @@ end
 if not httpRequest then httpMethod = "HttpService:RequestAsync" end
 getgenv().HttpMethod = httpMethod
 
+-- ===== FORWARD DECLARATIONS (must be in scope before buildCustomUI) =====
+local _codeUpdate = false
+local TPToggle, LightToggle, DodgeToggle, BlockToggle, TargetLockToggle
+local stoppedPrevState = nil
+
 -- ============================================================
 -- CUSTOM UI — Clean Minimal Monochrome v2.1
--- Fixed: proper centering, no floating UI, in-place dropdown
--- Clean toggles, clean buttons, clean icons
 -- ============================================================
 local function buildCustomUI()
     local UIS = game:GetService("UserInputService")
@@ -214,7 +217,7 @@ local function buildCustomUI()
     local oldGui = PG:FindFirstChild("UBG_MonoUI")
     if oldGui then oldGui:Destroy() end
 
-    -- ===== THEME (pure mono, flat, minimal) =====
+    -- ===== THEME =====
     local COL_BG       = Color3.fromRGB(10, 10, 10)
     local COL_SIDEBAR  = Color3.fromRGB(14, 14, 14)
     local COL_CARD     = Color3.fromRGB(20, 20, 20)
@@ -231,6 +234,7 @@ local function buildCustomUI()
     local COL_KNOB_ON   = Color3.fromRGB(10, 10, 10)
     local COL_ERR      = Color3.fromRGB(232, 80, 80)
     local COL_OK       = Color3.fromRGB(74, 200, 118)
+    local COL_STOP_RED = Color3.fromRGB(220, 38, 38)
 
     local F_REG  = Enum.Font.Gotham
     local F_MED  = Enum.Font.GothamMedium
@@ -283,7 +287,7 @@ local function buildCustomUI()
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = PG
 
-    -- ===== NOTIFICATIONS (bottom-right, auto-size, max 4) =====
+    -- ===== NOTIFICATIONS =====
     local NOTIFY_MAX = 4
     local NOTIFY_W = math.min(S(280), vpSize.X - S(32))
     local notifyHolder = Instance.new("Frame")
@@ -396,12 +400,12 @@ local function buildCustomUI()
         end)
     end
 
-    -- ===== RESTORE PILL =====
+    -- ===== RESTORE PILL (left of center) =====
     local restoreBtn = Instance.new("TextButton")
     restoreBtn.Name = "RestoreUI"
     restoreBtn.Size = UDim2.fromOffset(S(104), S(38))
     restoreBtn.AnchorPoint = Vector2.new(0.5, 0)
-    restoreBtn.Position = UDim2.new(0.5, 0, 0, S(16))
+    restoreBtn.Position = UDim2.new(0.5, -60, 0, S(16))
     restoreBtn.BackgroundColor3 = COL_CARD
     restoreBtn.TextColor3 = COL_TEXT
     restoreBtn.Text = "◉  UBG"
@@ -419,6 +423,115 @@ local function buildCustomUI()
     end)
     restoreBtn.MouseLeave:Connect(function()
         tween(restoreBtn, { BackgroundColor3 = COL_CARD }, 0.15)
+    end)
+
+    -- ===== STOP EVERYTHING TOGGLE (right of center, next to RestoreUI) =====
+    local stopBtn = Instance.new("TextButton")
+    stopBtn.Name = "StopToggleBtn"
+    stopBtn.Size = UDim2.fromOffset(S(104), S(38))
+    stopBtn.AnchorPoint = Vector2.new(0.5, 0)
+    stopBtn.Position = UDim2.new(0.5, 60, 0, S(16))
+    stopBtn.BackgroundColor3 = COL_CARD
+    stopBtn.TextColor3 = COL_TEXT
+    stopBtn.Text = "⏸  STOP ALL"
+    stopBtn.Font = F_MED
+    stopBtn.TextSize = S(11)
+    stopBtn.BorderSizePixel = 0
+    stopBtn.AutoButtonColor = false
+    stopBtn.ZIndex = 500
+    stopBtn.Parent = gui
+    corner(stopBtn, S(19))
+    stroke(stopBtn, COL_BORDER, 1)
+
+    local function applyStopVisual()
+        if stoppedPrevState then
+            stopBtn.Text = "▶  RESUME"
+            stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            tween(stopBtn, { BackgroundColor3 = COL_STOP_RED }, 0.15)
+        else
+            stopBtn.Text = "⏸  STOP ALL"
+            stopBtn.TextColor3 = COL_TEXT
+            tween(stopBtn, { BackgroundColor3 = COL_CARD }, 0.15)
+        end
+    end
+
+    stopBtn.MouseEnter:Connect(function()
+        if not stoppedPrevState then
+            tween(stopBtn, { BackgroundColor3 = COL_CARD_H }, 0.15)
+        end
+    end)
+    stopBtn.MouseLeave:Connect(function()
+        if not stoppedPrevState then
+            tween(stopBtn, { BackgroundColor3 = COL_CARD }, 0.15)
+        end
+    end)
+
+    stopBtn.MouseButton1Click:Connect(function()
+        if not stoppedPrevState then
+            -- Turn STOP ON: save current states, disable all
+            stoppedPrevState = {
+                AutoDodge = getgenv().AutoDodge,
+                AutoLight = getgenv().AutoLight,
+                AutoBlock = getgenv().AutoBlock,
+                AutoTP = getgenv().AutoTP,
+                TargetLock = getgenv().TargetLock,
+            }
+            getgenv().AutoDodge = false
+            getgenv().AutoLight = false
+            getgenv().AutoBlock = false
+            getgenv().AutoTP = false
+            getgenv().TargetLock = false
+            getgenv().TPBusy = false
+            getgenv().Dodging = false
+            getgenv().Countering = false
+            getgenv().TpToOppDone = false
+            getgenv().RejectBusy = false
+            if getgenv().Blocking then
+                getgenv().Blocking = false
+                pcall(function() VIM:SendKeyEvent(false, BLOCK_KEY, false, nil) end)
+            end
+            _codeUpdate = true
+            pcall(function() if DodgeToggle then DodgeToggle:Set(false) end end)
+            pcall(function() if LightToggle then LightToggle:Set(false) end end)
+            pcall(function() if BlockToggle then BlockToggle:Set(false) end end)
+            pcall(function() if TPToggle then TPToggle:Set(false) end end)
+            pcall(function() if TargetLockToggle then TargetLockToggle:Set(false) end end)
+            _codeUpdate = false
+            applyStopVisual()
+            pcall(function()
+                Rayfield:Notify({
+                    Title = "STOPPED",
+                    Content = "All automation paused",
+                    Duration = 3,
+                })
+            end)
+            print("[STOP] ON - automation paused")
+        else
+            -- Turn STOP OFF: restore previous states
+            local p = stoppedPrevState
+            stoppedPrevState = nil
+            getgenv().AutoDodge = p.AutoDodge
+            getgenv().AutoLight = p.AutoLight
+            getgenv().AutoBlock = p.AutoBlock
+            getgenv().AutoTP = p.AutoTP
+            getgenv().TargetLock = p.TargetLock
+            _codeUpdate = true
+            pcall(function() if DodgeToggle then DodgeToggle:Set(p.AutoDodge) end end)
+            pcall(function() if LightToggle then LightToggle:Set(p.AutoLight) end end)
+            pcall(function() if BlockToggle then BlockToggle:Set(p.AutoBlock) end end)
+            pcall(function() if TPToggle then TPToggle:Set(p.AutoTP) end end)
+            pcall(function() if TargetLockToggle then TargetLockToggle:Set(p.TargetLock) end end)
+            _codeUpdate = false
+            applyStopVisual()
+            pcall(function()
+                Rayfield:Notify({
+                    Title = "RESUMED",
+                    Content = "Automation restored",
+                    Duration = 3,
+                })
+            end)
+            print("[STOP] OFF - automation resumed")
+        end
     end)
 
     -- ===== DRAG RESTORE TOGGLE =====
@@ -482,7 +595,7 @@ local function buildCustomUI()
         corner(window, S(12))
         stroke(window, COL_BORDER, 1)
 
-        -- ===== HEADER =====
+        -- HEADER
         local header = Instance.new("Frame")
         header.Name = "Header"
         header.Size = UDim2.new(1, 0, 0, S(56))
@@ -491,7 +604,6 @@ local function buildCustomUI()
         header.ZIndex = 101
         header.Parent = window
 
-        -- App icon box (minimal, no emoji)
         local iconBox = Instance.new("Frame")
         iconBox.Size = UDim2.fromOffset(S(28), S(28))
         iconBox.Position = UDim2.fromOffset(S(18), S(14))
@@ -511,7 +623,6 @@ local function buildCustomUI()
         iconTxt.ZIndex = 104
         iconTxt.Parent = iconBox
 
-        -- Title
         local titleLbl = Instance.new("TextLabel")
         titleLbl.Size = UDim2.new(1, -S(160), 0, S(16))
         titleLbl.Position = UDim2.fromOffset(S(56), S(12))
@@ -525,7 +636,6 @@ local function buildCustomUI()
         titleLbl.ZIndex = 103
         titleLbl.Parent = header
 
-        -- Subtitle
         local subLbl = Instance.new("TextLabel")
         subLbl.Size = UDim2.new(1, -S(160), 0, S(12))
         subLbl.Position = UDim2.fromOffset(S(56), S(30))
@@ -539,7 +649,6 @@ local function buildCustomUI()
         subLbl.ZIndex = 103
         subLbl.Parent = header
 
-        -- Minimize button
         local minBtn = Instance.new("TextButton")
         minBtn.Size = UDim2.fromOffset(S(26), S(26))
         minBtn.Position = UDim2.new(1, -S(60), 0, S(15))
@@ -561,7 +670,6 @@ local function buildCustomUI()
             tween(minBtn, { BackgroundTransparency = 1, TextColor3 = COL_DIM }, 0.12)
         end)
 
-        -- Close button (also minimizes — script keeps running)
         local closeBtn = Instance.new("TextButton")
         closeBtn.Size = UDim2.fromOffset(S(26), S(26))
         closeBtn.Position = UDim2.new(1, -S(30), 0, S(15))
@@ -583,7 +691,7 @@ local function buildCustomUI()
             tween(closeBtn, { BackgroundTransparency = 1, TextColor3 = COL_DIM }, 0.12)
         end)
 
-        -- ===== DRAG (safe, no drift) =====
+        -- DRAG
         local dragging, dragStart, startPos = false, nil, nil
         header.InputBegan:Connect(function(i)
             if i.UserInputType == Enum.UserInputType.MouseButton1
@@ -616,7 +724,7 @@ local function buildCustomUI()
             end
         end)
 
-        -- ===== MINIMIZE / RESTORE (script keeps running) =====
+        -- MINIMIZE / RESTORE
         local openDropdowns = {}
         local function registerDropdown(fn)
             table.insert(openDropdowns, fn)
@@ -655,7 +763,7 @@ local function buildCustomUI()
             end
         end)
 
-        -- ===== SIDEBAR =====
+        -- SIDEBAR
         local SIDEBAR_W = math.min(S(150), W * 0.32)
         local sidebar = Instance.new("Frame")
         sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -S(72))
@@ -678,7 +786,7 @@ local function buildCustomUI()
         tLay.Padding = UDim.new(0, S(2))
         tLay.Parent = tabList
 
-        -- ===== CONTENT =====
+        -- CONTENT
         local content = Instance.new("Frame")
         content.Size = UDim2.new(1, -(SIDEBAR_W + S(22)), 1, -S(72))
         content.Position = UDim2.fromOffset(SIDEBAR_W + S(22), S(64))
@@ -712,7 +820,6 @@ local function buildCustomUI()
             tBtn.Parent = tabList
             corner(tBtn, S(7))
 
-            -- Active indicator bar
             local indicator = Instance.new("Frame")
             indicator.Size = UDim2.new(0, S(2), 0, S(16))
             indicator.Position = UDim2.new(0, 0, 0.5, -S(8))
@@ -723,7 +830,6 @@ local function buildCustomUI()
             indicator.Parent = tBtn
             corner(indicator, S(1))
 
-            -- Icon
             local iconLbl = Instance.new("TextLabel")
             iconLbl.Size = UDim2.fromOffset(S(18), S(18))
             iconLbl.Position = UDim2.fromOffset(S(14), 0.5 * S(38) - S(9))
@@ -735,7 +841,6 @@ local function buildCustomUI()
             iconLbl.ZIndex = 104
             iconLbl.Parent = tBtn
 
-            -- Text
             local txtLbl = Instance.new("TextLabel")
             txtLbl.Size = UDim2.new(1, -S(40), 1, 0)
             txtLbl.Position = UDim2.fromOffset(S(34), 0)
@@ -749,7 +854,6 @@ local function buildCustomUI()
             txtLbl.ZIndex = 104
             txtLbl.Parent = tBtn
 
-            -- Page
             local page = Instance.new("ScrollingFrame")
             page.Size = UDim2.new(1, 0, 1, 0)
             page.BackgroundTransparency = 1
@@ -845,7 +949,6 @@ local function buildCustomUI()
                 lbl.ZIndex = 104
                 lbl.Parent = card
 
-                -- Clean toggle
                 local trackW, trackH = S(36), S(20)
                 local knobSz = trackH - S(4)
                 local travel = trackW - knobSz - S(4)
@@ -945,9 +1048,7 @@ local function buildCustomUI()
                 local options = do_.Options or {}
                 local HEADER_H = S(46)
                 local OPT_H = S(34)
-                local PAD = S(4)
 
-                -- Card (grows in-place, no floating popup)
                 local card = Instance.new("Frame")
                 card.Size = UDim2.new(1, -S(6), 0, HEADER_H)
                 card.BackgroundColor3 = COL_CARD
@@ -959,7 +1060,6 @@ local function buildCustomUI()
                 corner(card, S(8))
                 stroke(card, COL_BORDER, 1)
 
-                -- Header row
                 local header = Instance.new("Frame")
                 header.Size = UDim2.new(1, 0, 0, HEADER_H)
                 header.BackgroundTransparency = 1
@@ -998,7 +1098,6 @@ local function buildCustomUI()
                 valLbl.ZIndex = 105
                 valLbl.Parent = header
 
-                -- Arrow (rotates on expand)
                 local arrow = Instance.new("TextLabel")
                 arrow.Size = UDim2.fromOffset(S(18), S(18))
                 arrow.Position = UDim2.new(1, -S(26), 0.5, -S(9))
@@ -1011,7 +1110,6 @@ local function buildCustomUI()
                 arrow.ZIndex = 105
                 arrow.Parent = header
 
-                -- Options container (expands downward, no popup)
                 local optionsHolder = Instance.new("Frame")
                 optionsHolder.Size = UDim2.new(1, 0, 0, 0)
                 optionsHolder.Position = UDim2.fromOffset(0, HEADER_H)
@@ -1029,7 +1127,6 @@ local function buildCustomUI()
                 oPad.PaddingBottom = UDim.new(0, S(4))
                 oPad.Parent = optionsHolder
 
-                -- Forward declaration: option callbacks need the local collapse function.
                 local expanded = false
                 local collapse
 
@@ -1067,7 +1164,6 @@ local function buildCustomUI()
                     end)
                 end
 
-                -- Expand / collapse logic
                 local optsH = #options * (OPT_H + S(2)) + S(4)
 
                 collapse = function()
@@ -1086,7 +1182,6 @@ local function buildCustomUI()
                 end
                 registerDropdown(collapse)
 
-                -- Header click area
                 local clickArea = Instance.new("TextButton")
                 clickArea.Size = UDim2.new(1, 0, 0, HEADER_H)
                 clickArea.BackgroundTransparency = 1
@@ -1557,9 +1652,6 @@ MainTab:CreateDropdown({
 
 MainTab:CreateSection("Automation")
 
-local _codeUpdate = false
-local TPToggle, LightToggle, DodgeToggle, BlockToggle, TargetLockToggle
-
 local function uiSetTP(v)
     if _codeUpdate then return end
     getgenv().AutoTP = v
@@ -1763,16 +1855,20 @@ task.spawn(function()
                 getgenv().InMatch = true
                 getgenv().MatchStartTick = tick()
                 getgenv().TpToOppDone = false
-                getgenv().AutoTP = false
-                _codeUpdate = true
-                if TPToggle then TPToggle:Set(false) end
-                _codeUpdate = false
+
+                if not stoppedPrevState then
+                    getgenv().AutoTP = false
+                    _codeUpdate = true
+                    if TPToggle then TPToggle:Set(false) end
+                    _codeUpdate = false
+                end
 
                 local padMode = isPad2() and (getgenv().SelectedPad .. " (TP)") or (getgenv().SelectedPad .. " (no TP)")
                 print("[MATCH] Started | opp=" .. tostring(readOpponentName()) .. " | " .. padMode)
 
                 task.spawn(function()
                     task.wait(0.5)
+                    if stoppedPrevState then return end
                     if getgenv().InMatch and not getgenv().AutoLight then
                         getgenv().AutoLight = true
                         _codeUpdate = true
@@ -1808,10 +1904,13 @@ task.spawn(function()
                     getgenv().StaminaBlocks = 0
                     getgenv().MatchStartTick = nil
                     matchEndAt = nil
-                    getgenv().AutoTP = true
-                    _codeUpdate = true
-                    if TPToggle then TPToggle:Set(true) end
-                    _codeUpdate = false
+
+                    if not stoppedPrevState then
+                        getgenv().AutoTP = true
+                        _codeUpdate = true
+                        if TPToggle then TPToggle:Set(true) end
+                        _codeUpdate = false
+                    end
                 end
             end
         end
@@ -1822,7 +1921,7 @@ end)
 task.spawn(function()
     local badStart = nil
     while task.wait(0.5) do
-        if not getgenv().TargetLock or getgenv().RejectBusy then
+        if not getgenv().TargetLock or getgenv().RejectBusy or stoppedPrevState then
             badStart = nil
             continue
         end
@@ -1850,6 +1949,7 @@ task.spawn(function()
     while task.wait(0.5) do
         if not getgenv().AutoTP or getgenv().TPBusy then continue end
         if getgenv().InMatch then continue end
+        if stoppedPrevState then continue end
         getgenv().TPBusy = true
         pcall(function()
             local hrp = getHRP()
@@ -2107,133 +2207,3 @@ print(string.format("[" .. APP_NAME .. "] %s | AutoPad=%s | TP-to-opp=%s | Lock=
     getgenv().TargetLock and "ON" or "OFF",
     getgenv().WebhookMode,
     httpMethod))
-
--- ============================================================
--- FLOATING STOP BUTTON
--- ============================================================
-do
-    local UIS = game:GetService("UserInputService")
-    local TweenService = game:GetService("TweenService")
-
-    local old = PG:FindFirstChild("StopEverythingBtn")
-    if old then old:Destroy() end
-
-    local COL_RED   = Color3.fromRGB(220, 38, 38)
-    local COL_GREEN = Color3.fromRGB(34, 197, 94)
-    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    local MOBILE_SCALE = UIS.TouchEnabled and not UIS.MouseEnabled and math.clamp(vp.X / 700, 1, 1.3) or 1
-    local BASE_W, BASE_H = math.floor(190 * MOBILE_SCALE), math.floor(52 * MOBILE_SCALE)
-
-    local btn = Instance.new("TextButton")
-    btn.Name              = "StopEverythingBtn"
-    btn.Size              = UDim2.fromOffset(BASE_W, BASE_H)
-    btn.Position          = UDim2.new(0, 16, 1, -100)
-    btn.BackgroundColor3  = COL_RED
-    btn.TextColor3        = Color3.fromRGB(255, 255, 255)
-    btn.Font              = Enum.Font.GothamBold
-    btn.TextSize          = math.floor(14 * MOBILE_SCALE)
-    btn.Text              = "✗   STOP EVERYTHING"
-    btn.AutoButtonColor   = false
-    btn.BorderSizePixel   = 0
-    btn.ZIndex            = 999
-    btn.Parent            = PG
-
-    local corner_ = Instance.new("UICorner")
-    corner_.CornerRadius = UDim.new(0, BASE_H / 2)
-    corner_.Parent = btn
-
-    local stroke_ = Instance.new("UIStroke")
-    stroke_.Color        = Color3.fromRGB(255, 255, 255)
-    stroke_.Thickness    = 2
-    stroke_.Transparency = 0.35
-    stroke_.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke_.Parent       = btn
-
-    local dragging, dragStart, startPos, dragMoved = false, nil, nil, false
-    local DRAG_THRESHOLD = 8
-
-    btn.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1
-        or i.UserInputType == Enum.UserInputType.Touch then
-            dragging  = true
-            dragMoved = false
-            dragStart = i.Position
-            startPos  = btn.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if not dragging then return end
-        if i.UserInputType == Enum.UserInputType.MouseMovement
-        or i.UserInputType == Enum.UserInputType.Touch then
-            local d = i.Position - dragStart
-            if math.abs(d.X) > DRAG_THRESHOLD or math.abs(d.Y) > DRAG_THRESHOLD then
-                dragMoved = true
-            end
-            if dragMoved then
-                btn.Position = UDim2.new(
-                    startPos.X.Scale, startPos.X.Offset + d.X,
-                    startPos.Y.Scale, startPos.Y.Offset + d.Y)
-            end
-        end
-    end)
-
-    local function stopEverything()
-        getgenv().AutoTP     = false
-        getgenv().AutoLight  = false
-        getgenv().AutoDodge  = false
-        getgenv().AutoBlock  = false
-        getgenv().TPBusy     = false
-        getgenv().Dodging    = false
-        getgenv().Countering = false
-        getgenv().TpToOppDone = false
-        getgenv().StopWebhook = true
-        getgenv().TargetLock = false
-        getgenv().RejectBusy = false
-        if getgenv().Blocking then
-            getgenv().Blocking = false
-            pcall(function() VIM:SendKeyEvent(false, BLOCK_KEY, false, nil) end)
-        end
-        _codeUpdate = true
-        pcall(function() if TPToggle    then TPToggle:Set(false)    end end)
-        pcall(function() if LightToggle then LightToggle:Set(false) end end)
-        pcall(function() if DodgeToggle then DodgeToggle:Set(false) end end)
-        pcall(function() if BlockToggle then BlockToggle:Set(false) end end)
-        pcall(function() if TargetLockToggle then TargetLockToggle:Set(false) end end)
-        _codeUpdate = false
-
-        local bounce = TweenInfo.new(0.12, Enum.EasingStyle.Quad,
-            Enum.EasingDirection.Out, 0, true)
-        TweenService:Create(btn, bounce, {
-            Size = UDim2.fromOffset(BASE_W - 8, BASE_H - 6),
-        }):Play()
-        TweenService:Create(btn, TweenInfo.new(0.25), {
-            BackgroundColor3 = COL_GREEN,
-        }):Play()
-        btn.Text = "✓   STOPPED"
-        print("[STOP] Everything stopped by user")
-        pcall(function()
-            Rayfield:Notify({
-                Title    = "STOPPED",
-                Content  = "All automation disabled",
-                Duration = 3,
-            })
-        end)
-        task.delay(1.6, function()
-            if not (btn and btn.Parent) then return end
-            TweenService:Create(btn, TweenInfo.new(0.3), {
-                BackgroundColor3 = COL_RED,
-            }):Play()
-            btn.Text = "✗   STOP EVERYTHING"
-        end)
-    end
-
-    UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1
-        or i.UserInputType == Enum.UserInputType.Touch then
-            if dragging and not dragMoved then
-                stopEverything()
-            end
-            dragging = false
-        end
-    end)
-end
